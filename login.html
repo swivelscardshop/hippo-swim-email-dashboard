@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign In · Hippo Swim Email Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/login.js" defer></script>
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <img src="/brand/hippo-mark.png" width="56" height="56" alt="">
+    <h1>Hippo Swim</h1>
+    <p>Sign in to the Email Dashboard.</p>
+    <form method="post" action="/login">
+      <label for="password">Dashboard Password</label>
+      <input type="password" id="password" name="password" maxlength="200" autocomplete="current-password" required>
+      <p id="sign-in-error" role="alert" hidden>That password didn’t match. Try again.</p>
+      <button type="submit" class="button primary">Sign In</button>
+    </form>
+  </main>
+</body>
+</html>

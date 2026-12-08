@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: hippo-swim-email-dashboard
+    runtime: node
+    plan: 0.5c-512mb
+    region: oregon
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: hippo-mail-accounts
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.3
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      - key: APP_STORAGE_SECRET
+        generateValue: true
