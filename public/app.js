@@ -390,62 +390,29 @@ $('next').onclick = () => {
 $('refresh').onclick = resetList;
 $('demo').onclick = startDemo;
 $('compose').onclick = () => compose();
-function openAccounts(focusInput = false) {
-  $('manage-status').textContent = demoRows ? 'Run the dashboard locally to connect Gmail.' : '';
-  if (hosted && !oauthConfigured && !demoRows) {
-    $('manage-status').textContent = 'To connect a new Gmail account, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your Render service and redeploy.';
-  }
-  $('direct-form').hidden = Boolean(demoRows) || hosted || oauthConfigured;
+function gmailSetupMessage() {
+  return hosted
+    ? 'To connect Gmail, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your Render service and redeploy.'
+    : 'To connect Gmail, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the app’s .env file and restart it.';
+}
+function openAccounts() {
+  $('manage-status').textContent = demoRows ? 'Open the running dashboard to connect Gmail.' : oauthConfigured ? '' : gmailSetupMessage();
   $('oauth-form').hidden = !oauthConfigured || Boolean(demoRows);
   renderManage();
   $('account-dialog').showModal();
-  if (focusInput && !demoRows) {
-    if (oauthConfigured) $('oauth-form').querySelector('button').focus();
-    else if (!hosted) $('gmail-address').focus();
-  }
 }
-$('manage').onclick = () => openAccounts();
-$('connect-gmail').onclick = $('connect-first').onclick = () => openAccounts(true);
-$('account-dialog').addEventListener('cancel', event => {
-  if ($('direct-connect').disabled) event.preventDefault();
-});
-$('account-dialog').addEventListener('close', () => {
-  $('gmail-app-password').value = '';
-});
-$('direct-form').onsubmit = async event => {
-  event.preventDefault();
-  const button = $('direct-connect');
-  const passwordInput = $('gmail-app-password');
-  const email = $('gmail-address').value;
-  const password = passwordInput.value;
-  passwordInput.value = '';
-  button.disabled = true;
-  $('manage-status').textContent = 'Connecting to Gmail…';
-  try {
-    const account = await api('/api/accounts', { method: 'POST', body: { email, password } });
-    view.accounts = [...view.accounts.filter(item => item.email !== account.email), account];
-    normalAccounts = view.accounts;
-    view.account = '';
-    view.folder = 'inbox';
-    view.q = $('query').value = '';
-    $('gmail-address').value = '';
-    $('account-dialog').close();
-    notice(account.email + ' connected.');
-    resetList();
-  } catch (error) {
-    $('manage-status').textContent = error.message;
-    passwordInput.focus();
-  } finally {
-    button.disabled = false;
-  }
-};
+function connectGmail() {
+  if (oauthConfigured && !demoRows) $('oauth-form').requestSubmit();
+  else openAccounts();
+}
+$('manage').onclick = openAccounts;
+$('connect-gmail').onclick = $('connect-first').onclick = connectGmail;
 $('reply').onclick = () => compose(opened);
 $('toggle-read').onclick = () => changeMessage(opened.read ? 'unread' : 'read');
 $('archive').onclick = () => changeMessage(opened.inbox ? 'archive' : 'restore');
 for (const button of document.querySelectorAll('[data-close]')) {
   button.onclick = () => {
     if (button.dataset.close === 'editor' && $('send').disabled) return;
-    if (button.dataset.close === 'account-dialog' && $('direct-connect').disabled) return;
     $(button.dataset.close).close();
   };
 }
@@ -488,7 +455,7 @@ async function start() {
     const setup = params.get('setup');
     const connected = params.get('connected');
     const messages = {
-      needed: 'Add your Google Client ID and Client Secret to .env, then restart the dashboard.',
+      needed: gmailSetupMessage(),
       expired: 'The connection attempt expired. Click Connect Gmail to start again.',
       denied: 'Google sign-in did not finish. Check your test-user access and try again.',
       permission: 'Google did not grant email management access. Reconnect and allow the Gmail permission.',

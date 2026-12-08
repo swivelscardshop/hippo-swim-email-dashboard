@@ -66,7 +66,7 @@ function createImap(makeClient = options => new ImapFlow(options)) {
     } catch (failure) {
       if (failure.public) throw failure;
       if (failure.authenticationFailed || /AUTHENTICATIONFAILED|invalid credentials/i.test(String(failure.serverResponseCode || failure.responseText || failure.message))) {
-        throw error(401, 'Google rejected the connection. Check the Gmail address and its 16-character app password, or create a fresh app password.');
+        throw error(401, 'Google rejected the saved connection. Use Connect Gmail to reconnect this mailbox through Google.');
       }
       throw error(502, 'Could not reach this Gmail mailbox. Check your connection and try again.');
     } finally {
@@ -172,7 +172,6 @@ function createImap(makeClient = options => new ImapFlow(options)) {
   }
 
   return {
-    verify: (email, password) => session(email, password, client => client.status('INBOX', { messages: true })),
     list,
     get
   };

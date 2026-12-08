@@ -8,16 +8,24 @@
   <script src="/login.js" defer></script>
 </head>
 <body class="login-page">
-  <main class="login-card">
-    <img class="login-mark" src="/brand/hippo-mark.png" width="64" height="64" alt="">
-    <h1>Hippo Swim</h1>
-    <p>Email Dashboard</p>
-    <form method="post" action="/login">
-      <label for="password">Admin Password</label>
-      <input type="password" id="password" name="password" maxlength="200" autocomplete="current-password" required>
-      <p id="sign-in-error" role="alert" hidden>That password didn’t match. Try again.</p>
-      <button type="submit" class="button primary">Sign In</button>
-    </form>
+  <main class="login-card" aria-labelledby="login-title">
+    <header class="login-brand">
+      <img src="/brand/hippo-mark.png" width="44" height="44" alt="">
+      <span>Hippo Swim</span>
+    </header>
+    <div class="login-content">
+      <h1 id="login-title">Email Dashboard</h1>
+      <p>Sign in with your admin password.</p>
+      <form method="post" action="/login">
+        <label for="password">Admin Password</label>
+        <div class="password-field">
+          <input type="password" id="password" name="password" maxlength="200" autocomplete="current-password" required>
+          <button type="button" id="password-visibility" aria-label="Show admin password" hidden>Show</button>
+        </div>
+        <p id="sign-in-error" role="alert" hidden>That password didn’t match. Try again.</p>
+        <button type="submit" class="button primary login-submit">Sign In</button>
+      </form>
+    </div>
   </main>
 </body>
 </html>

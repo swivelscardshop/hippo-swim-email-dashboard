@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { installHostedAuth, readCookie, sessionCookie } = require('./hosted-auth');
+const { version } = require('./package.json');
 
 const localBase = 'http://localhost:3000';
 const scope = 'https://www.googleapis.com/auth/gmail.modify';
@@ -260,24 +261,6 @@ function createApp({ config = runtime(), store = accountStore(config.directory, 
       email, writable: canModify(tokens), connection: tokens.type === 'imap' ? 'imap' : 'oauth'
     })) });
   });
-  const connecting = new Set();
-  app.post('/api/accounts', wrap(async (req, res) => {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    const password = typeof req.body?.password === 'string' ? req.body.password.replace(/\s/g, '') : '';
-    if (email.length > 254 || !mailbox.test(email) || !/^[a-z0-9]{16}$/i.test(password)) {
-      throw problem(400, 'Enter your Gmail address and the 16-character Google app password.');
-    }
-    if (connecting.has(email) || connecting.size >= 3) throw problem(429, 'Please wait for the current connection attempt to finish.');
-    connecting.add(email);
-    try {
-      const inbox = await imap.verify(email, password);
-      if (!inbox) throw problem(403, 'Google did not make this account’s inbox available through IMAP.');
-      store.set(email, { type: 'imap', password });
-      res.status(201).json({ email, connection: 'imap', writable: false });
-    } finally {
-      connecting.delete(email);
-    }
-  }));
   app.delete('/api/accounts', (req, res) => {
     const email = String(req.query.account || '');
     if (store.get(email)) store.set(email, null);
@@ -447,7 +430,7 @@ if (require.main === module) {
   const config = runtime();
   const app = createApp({ config });
   app.listen(config.port, config.hosted ? '0.0.0.0' : '127.0.0.1', () => {
-    console.log('Hippo Swim Email Dashboard → ' + config.base.origin);
+    console.log('Hippo Swim Email Dashboard v' + version + ' → ' + config.base.origin);
   });
 }
 
