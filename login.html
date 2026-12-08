@@ -13,10 +13,11 @@
     <h1>Hippo Swim</h1>
     <p>Email Dashboard</p>
     <form method="post" action="/login">
-      <button type="submit" class="google-sign-in"><img src="/brand/google-sign-in.png" alt="Sign in with Google"></button>
-      <p id="sign-in-error" role="alert" hidden></p>
+      <label for="password">Admin Password</label>
+      <input type="password" id="password" name="password" maxlength="200" autocomplete="current-password" required>
+      <p id="sign-in-error" role="alert" hidden>That password didn’t match. Try again.</p>
+      <button type="submit" class="button primary">Sign In</button>
     </form>
-    <p class="login-help">Use the Google account authorized for this dashboard.</p>
   </main>
 </body>
 </html>

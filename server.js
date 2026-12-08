@@ -32,14 +32,9 @@ function runtime(env = process.env) {
   if (!hosted) {
     return { base: new URL(port === 3000 ? localBase : 'http://localhost:' + port), port, directory: __dirname, hosted: false };
   }
-  const ownerEmail = env.DASHBOARD_GOOGLE_EMAIL?.trim().toLowerCase();
-  if (!ownerEmail || !mailbox.test(ownerEmail)) {
-    throw new Error('Set DASHBOARD_GOOGLE_EMAIL to the owner’s Gmail or Google Workspace address.');
-  }
-  const clientId = env.GOOGLE_CLIENT_ID?.trim();
-  const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
-  if (!clientId || !clientSecret) {
-    throw new Error('Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET for Google sign-in.');
+  const password = env.DASHBOARD_PASSWORD;
+  if (!password || password.trim().length < 20 || password.length > 200) {
+    throw new Error('Set DASHBOARD_PASSWORD to the admin password (20 to 200 characters).');
   }
   if (!env.APP_STORAGE_SECRET || env.APP_STORAGE_SECRET.length < 32) {
     throw new Error('Set APP_STORAGE_SECRET to a stable, randomly generated secret of at least 32 characters.');
@@ -50,7 +45,7 @@ function runtime(env = process.env) {
   fs.accessSync(env.DATA_DIR, fs.constants.R_OK | fs.constants.W_OK);
   if (!fs.statSync(env.DATA_DIR).isDirectory()) throw new Error('DATA_DIR must be a directory.');
   const key = crypto.createHash('sha256').update('Hippo Swim mailbox storage\0').update(env.APP_STORAGE_SECRET).digest();
-  return { base, port, ownerEmail, clientId, clientSecret, key, directory: env.DATA_DIR, hosted };
+  return { base, port, password, key, directory: env.DATA_DIR, hosted };
 }
 
 function accountStore(directory, encryptionKey) {
@@ -176,17 +171,16 @@ function encodeSubject(subject) {
   return words.map(word => '=?UTF-8?B?' + Buffer.from(word).toString('base64') + '?=').join('\r\n ');
 }
 
-function createApp({ config = runtime(), store = accountStore(config.directory, config.key), oauth, googleIdentity, gmailFactory, imap = createImap() } = {}) {
+function createApp({ config = runtime(), store = accountStore(config.directory, config.key), oauth, gmailFactory, imap = createImap() } = {}) {
   const app = express();
   const publicDirectory = path.join(__dirname, 'public');
   const { host, origin } = config.base;
   const oauthCookie = config.hosted ? '__Secure-hippo_oauth' : 'hippo_oauth';
   const oauthCookieOptions = { httpOnly: true, secure: config.hosted, sameSite: 'lax', path: '/oauth/callback' };
-  const clientId = config.clientId || process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = config.clientSecret || process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   const configured = Boolean(clientId && clientSecret);
   const newOAuth = oauth || (() => new google.auth.OAuth2(clientId, clientSecret, origin + '/oauth/callback'));
-  const newGoogleIdentity = googleIdentity || (() => new google.auth.OAuth2(clientId, clientSecret, origin + '/login/callback'));
   const makeClient = gmailFactory || (auth => google.gmail({ version: 'v1', auth }));
   function gmail(email, modify = false) {
     const tokens = store.get(email);
@@ -217,7 +211,7 @@ function createApp({ config = runtime(), store = accountStore(config.directory, 
     next();
   });
   if (config.hosted) {
-    installHostedAuth(app, { email: config.ownerEmail, clientId, key: config.key, newGoogleIdentity, publicDirectory });
+    installHostedAuth(app, { password: config.password, publicDirectory });
   }
   app.use(express.json({ limit: '350kb' }));
 

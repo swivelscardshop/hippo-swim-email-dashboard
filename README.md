@@ -28,40 +28,32 @@ Use **All accounts** for the latest 15 matching emails per mailbox, or select on
 
 The Read column reflects Gmail’s current read flag. It cannot say who opened a message or when. Viewing a message in this dashboard leaves that flag alone. **Linked reply** means a later sent message references the original. **Later sent in thread** is an estimate. **Marked answered** comes from the mailbox’s answered flag. If the Sent folder is unavailable in IMAP, we show **Reply status unavailable** unless Gmail supplied an answered flag.
 
-Direct connections monitor Gmail in read-only mode. If you already set up Google OAuth, the **Connect with Google** option is still available when those credentials are configured. OAuth-connected accounts can also send, reply, change read status, and archive from the dashboard.
+Direct connections monitor Gmail in read-only mode. Locally, **Connect Gmail** offers the app-password form when Google OAuth credentials are absent. With OAuth configured, it offers **Connect with Google**. OAuth-connected accounts can also send, reply, change read status, and archive from the dashboard.
 
-## Sign in to the hosted dashboard with Google
+## Host on Render
 
-The Render login redirects to Google's own sign-in page. Choose the Gmail or Google Workspace account configured as the dashboard owner. The sign-in asks Google for your account identity and email address. Gmail mailbox access is a separate consent step.
+Sign in to the hosted dashboard with the same admin password you set in Render as `DASHBOARD_PASSWORD`. After signing in, use **Connect Gmail → Connect with Google** to authorize each mailbox. If Google asks for a password, enter your regular Gmail password on Google's own page. The dashboard receives an authorization token.
 
-### Update a dashboard already deployed on Render
+### Update an existing deployment
 
-1. Copy the existing HTTPS Render URL. Open [Google Cloud Console](https://console.cloud.google.com/) and select or create your project. In **Google Auth Platform**, configure the consent screen. For a personal Gmail on an External app in Testing, add the owner account under **Audience → Test users**.
-2. In **Google Auth Platform → Clients**, create or reuse a **Web application** OAuth client. Add the following exact authorized redirect URI, replacing the domain with your deployed domain:
+1. In the Render service's **Environment** tab, check `DASHBOARD_PASSWORD`. If the variable is still there, enter the same password when signing in. If you removed it, add it back with a strong password of at least 20 characters. Keep the existing `APP_STORAGE_SECRET` and disk so existing mailbox connections remain accessible.
+2. In Google Cloud, enable the **Gmail API**. Under **Google Auth Platform → Clients**, create or reuse the **Web application** OAuth client. Register this exact authorized redirect URL, replacing the domain with your deployed URL:
 
    ```text
-   https://YOUR-SERVICE.onrender.com/login/callback
+   https://YOUR-SERVICE.onrender.com/oauth/callback
    ```
 
-   For **Connect with Google** inside the dashboard, enable the **Gmail API**, add the Gmail modify permission under **Data Access**, add each mailbox to **Test users** if your app is in Testing, and register the additional redirect URI `https://YOUR-SERVICE.onrender.com/oauth/callback`. Skip that mailbox setup if you only need to sign in and view accounts already connected.
-3. In your Render web service's **Environment**, set these values before deploying this update:
-
-   | Variable | Value |
-   | --- | --- |
-   | `DASHBOARD_GOOGLE_EMAIL` | The exact Gmail or Workspace address that will be allowed to sign in |
-   | `GOOGLE_CLIENT_ID` | The Web application Client ID |
-   | `GOOGLE_CLIENT_SECRET` | The Web application Client Secret |
-
-   Keep the existing `APP_STORAGE_SECRET` and disk mount. They preserve access to your connected mailboxes. The old `DASHBOARD_PASSWORD` is unused by this version and can be removed after the update.
-4. Replace the app files in your private repository with the contents of the updated ZIP's `hippo-email` folder. Commit and push the change to the branch connected to Render. Wait for a successful redeploy, open the Render URL, and click **Sign in with Google**.
+   In **Data Access**, add the `https://www.googleapis.com/auth/gmail.modify` scope. If the Google app is in Testing, add every Gmail account you want to connect under **Audience → Test users**.
+3. In Render **Environment**, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from that OAuth client. The dashboard admin login can start before these are set. You need both values to connect or reconnect Gmail using Google.
+4. Commit and push the updated app files to the branch connected to Render. Wait for the redeploy, sign in with the admin password, then click **Connect Gmail → Connect with Google**. Choose the mailbox you want to connect and approve Gmail access. Repeat for additional mailboxes.
 
 ### New Render deployment
 
-1. Push the contents of `hippo-email` to the root of a private GitHub repository. Sign in to [Render](https://dashboard.render.com/) and choose **New → Blueprint** and that repository.
-2. Provide the three Google values listed above. The Blueprint creates the web service and a 1 GB disk mounted at `/var/data` and generates `APP_STORAGE_SECRET`.
-3. After Render assigns the URL, finish registering its exact `/login/callback` in Google before testing sign-in. Register `/oauth/callback` as well if you will connect mailboxes with Google. If you later add a custom domain, set `APP_ORIGIN` to that exact HTTPS origin and register both redirect URLs for the new domain.
+1. Push the contents of `hippo-email` to the root of a private GitHub repository. In [Render](https://dashboard.render.com/), choose **New → Blueprint** and select that repository.
+2. Enter the admin password and Google OAuth values when prompted. The Blueprint creates the web service and a 1 GB disk mounted at `/var/data` and generates `APP_STORAGE_SECRET`.
+3. Once Render assigns your URL, finish registering the exact `/oauth/callback` URL before connecting Gmail. If you later switch to a custom domain, set `APP_ORIGIN` to the exact HTTPS origin and register the corresponding callback in Google.
 
-The hosted dashboard authorizes one Google account to view its connected mailboxes. A browser session lasts up to eight hours or until the service restarts. Never commit your Google client secret or the account-storage files to the repository.
+The hosted dashboard uses a single admin login. The browser session lasts up to eight hours or until the service restarts. Keep your admin password, Google client secret, and account-storage files outside the repository.
 
 Render documentation [Deploy a Blueprint](https://render.com/docs/infrastructure-as-code) · [Persistent disks](https://render.com/docs/disks).
 
@@ -71,7 +63,7 @@ Render documentation [Deploy a Blueprint](https://render.com/docs/infrastructure
 | --- | --- |
 | App Passwords is missing | Check that 2-Step Verification is on. If this is a work or school account, ask the administrator whether app passwords and IMAP access are available. |
 | Google rejected the direct connection | Copy the app password Google generated for that exact account. Changing your Google account password revokes app passwords. |
-| Google reports `redirect_uri_mismatch` | The OAuth client must be a **Web application**. Hosted login uses your exact HTTPS domain plus `/login/callback`. Connecting mailboxes uses the domain plus `/oauth/callback`. |
+| Google reports `redirect_uri_mismatch` | The OAuth client must be a **Web application** and include your exact HTTPS domain plus `/oauth/callback`. |
 | Google blocks access or returns `access_denied` | Check **Audience → Test users** and use the Google account listed there. A Workspace administrator may restrict third-party OAuth. |
 | Gmail requests a reconnect after several days | External apps in Google's Testing status typically get refresh tokens that expire after seven days with Gmail permissions. Reconnect the account to resume testing. |
 | An account from the old read-only version opens email but can't change it | If you copied its `accounts.json` into the new folder, it is migrated to encrypted storage. Reconnect the account using the same OAuth client and grant the new permission. |

@@ -392,13 +392,16 @@ $('demo').onclick = startDemo;
 $('compose').onclick = () => compose();
 function openAccounts(focusInput = false) {
   $('manage-status').textContent = demoRows ? 'Run the dashboard locally to connect Gmail.' : '';
-  $('direct-form').hidden = Boolean(demoRows) || hosted;
+  if (hosted && !oauthConfigured && !demoRows) {
+    $('manage-status').textContent = 'To connect a new Gmail account, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your Render service and redeploy.';
+  }
+  $('direct-form').hidden = Boolean(demoRows) || hosted || oauthConfigured;
   $('oauth-form').hidden = !oauthConfigured || Boolean(demoRows);
   renderManage();
   $('account-dialog').showModal();
   if (focusInput && !demoRows) {
-    if (hosted) $('oauth-form').querySelector('button').focus();
-    else $('gmail-address').focus();
+    if (oauthConfigured) $('oauth-form').querySelector('button').focus();
+    else if (!hosted) $('gmail-address').focus();
   }
 }
 $('manage').onclick = () => openAccounts();
