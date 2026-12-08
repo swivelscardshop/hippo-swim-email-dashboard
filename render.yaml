@@ -18,7 +18,11 @@ services:
         value: production
       - key: DATA_DIR
         value: /var/data
-      - key: DASHBOARD_PASSWORD
+      - key: DASHBOARD_GOOGLE_EMAIL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: APP_STORAGE_SECRET
         generateValue: true

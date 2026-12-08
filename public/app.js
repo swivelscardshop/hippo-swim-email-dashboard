@@ -392,11 +392,14 @@ $('demo').onclick = startDemo;
 $('compose').onclick = () => compose();
 function openAccounts(focusInput = false) {
   $('manage-status').textContent = demoRows ? 'Run the dashboard locally to connect Gmail.' : '';
-  $('direct-form').hidden = Boolean(demoRows);
+  $('direct-form').hidden = Boolean(demoRows) || hosted;
   $('oauth-form').hidden = !oauthConfigured || Boolean(demoRows);
   renderManage();
   $('account-dialog').showModal();
-  if (focusInput && !demoRows) $('gmail-address').focus();
+  if (focusInput && !demoRows) {
+    if (hosted) $('oauth-form').querySelector('button').focus();
+    else $('gmail-address').focus();
+  }
 }
 $('manage').onclick = () => openAccounts();
 $('connect-gmail').onclick = $('connect-first').onclick = () => openAccounts(true);
