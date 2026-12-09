@@ -9,6 +9,7 @@ let unreadCounts = {};
 let loading = false;
 let inboxRequest = 0;
 let detailRequest = 0;
+let replyRequest = 0;
 let opened;
 let editing;
 let demoRows = null;
@@ -41,13 +42,24 @@ function sampleData() {
     ['Chris Park', 'chris@example.com', lessons, 'Moving to the next swim level', 'Could you share which class follows the beginner program?', true, 'No reply found'],
     ['Taylor Kim', 'taylor@example.com', enrollment, 'Sibling class times', 'Are there back-to-back classes for two siblings on Sunday?', true, 'Later sent in thread']
   ];
+  const sent = [];
+  const rows = samples.map(([name, sender, account, subject, body, read, confidence], index) => {
+    const received = Date.now() - (index + 1) * 3600000;
+    const from = name + ' <' + sender + '>';
+    const id = String(index + 1);
+    const reply = confidence === 'No reply found' ? null : received + 600000;
+    const replies = reply ? [{ id: 'reply-' + id, sentAt: reply }] : [];
+    if (reply) sent.push({
+      id: replies[0].id, account, from: account, to: from, subject, body: index === 2
+        ? 'Hi Maya, please bring a towel. Goggles are optional for the first lesson.'
+        : 'Hi Taylor, we have two openings in our Sunday classes.',
+      read: true, inbox: false, outgoing: true, confidence: 'Sent', received: reply, attachments: []
+    });
+    return { id, from, replyTo: from, account, subject, body, read, confidence, inbox: true, received, reply, replied: Boolean(reply), replies, attachments: [] };
+  });
   return {
     accounts: [enrollment, lessons].map(email => ({ email, writable: true, connection: 'sample' })),
-    rows: samples.map(([name, sender, account, subject, body, read, confidence], index) => {
-      const received = Date.now() - (index + 1) * 3600000;
-      const from = name + ' <' + sender + '>';
-      return { id: String(index + 1), from, replyTo: from, account, subject, body, read, confidence, inbox: true, received, reply: confidence === 'No reply found' ? null : received + 600000, replied: confidence !== 'No reply found', attachments: [] };
-    })
+    rows: [...rows, ...sent]
   };
 }
 
@@ -74,17 +86,19 @@ function demoApi(url, options) {
   if (parsed.pathname === '/api/message' && message) return { ...message };
   if (parsed.pathname === '/api/send') {
     const received = Date.now();
+    const replyId = String(received);
     if (message) {
+      message.replies.unshift({ id: replyId, sentAt: received });
       message.reply = received;
       message.replied = true;
       message.confidence = 'Linked reply';
     }
     demoRows.unshift({
-      id: String(received), account: body.account, from: body.account, to: message?.replyTo || body.to,
+      id: replyId, account: body.account, from: body.account, to: message?.replyTo || body.to,
       subject: message?.subject || body.subject, body: body.body, read: true, inbox: false, outgoing: true,
       confidence: 'Sent', received, attachments: []
     });
-    return;
+    return message ? { replyId } : undefined;
   }
   throw new Error('This action requires a connected Gmail account.');
 }
@@ -105,8 +119,24 @@ async function api(url, options = {}) {
   return data;
 }
 
+function mailboxColors() {
+  const paletteSize = 14;
+  const colors = new Map();
+  const used = new Set();
+  for (const { email } of view.accounts) {
+    let hash = 0;
+    for (const character of email) hash = (Math.imul(hash, 31) + character.codePointAt(0)) >>> 0;
+    let color = hash % paletteSize;
+    while (used.size < paletteSize && used.has(color)) color = (color + 1) % paletteSize;
+    used.add(color);
+    colors.set(email, color);
+  }
+  return colors;
+}
+
 function renderNavigation() {
   const all = { email: '', label: 'All accounts' };
+  const colors = mailboxColors();
   const focused = $('accounts').contains(document.activeElement) ? document.activeElement?.dataset.account : undefined;
   $('accounts').replaceChildren();
   for (const [index, account] of [all, ...view.accounts].entries()) {
@@ -115,7 +145,9 @@ function renderNavigation() {
     button.dataset.account = account.email;
     button.title = account.email || 'All accounts';
     button.setAttribute('aria-pressed', String(account.email === view.account));
-    button.append(node('span', index ? '◉' : '◫'), node('span', account.label || account.email, 'side-email'));
+    const marker = index ? node('span', null, 'mailbox-dot') : node('span', '◫');
+    if (index) marker.dataset.mailboxColor = colors.get(account.email);
+    button.append(marker, node('span', account.label || account.email, 'side-email'));
     button.firstElementChild.setAttribute('aria-hidden', 'true');
     const count = unreadCounts[account.email];
     if (Number.isInteger(count) && count > 0) {
@@ -149,6 +181,7 @@ function showEmpty(title, message, showActions = false) {
 
 function renderRows(rows) {
   const tbody = $('rows');
+  const colors = mailboxColors();
   tbody.replaceChildren();
   $('count').textContent = rows.length;
   $('unread').textContent = rows.filter(message => !message.read).length;
@@ -162,11 +195,21 @@ function renderRows(rows) {
     const email = node('td');
     email.append(subject, node('span', address, 'from'));
     const account = node('td');
-    account.append(node('span', message.account, 'account-badge'));
+    const badge = node('span', message.account, 'account-badge');
+    badge.dataset.mailboxColor = colors.get(message.account);
+    account.append(badge);
     const read = node('td');
     read.append(node('span', message.read ? 'Read' : 'Unread', 'pill ' + (message.read ? 'read' : 'unread')));
     const reply = node('td');
-    reply.append(node('span', message.confidence, 'pill' + (message.confidence === 'No reply found' ? ' waiting' : '')));
+    const hasReplies = Boolean(message.replies?.length);
+    const replyLabel = node(hasReplies ? 'button' : 'span', message.confidence,
+      'pill' + (message.confidence === 'No reply found' ? ' waiting' : '') + (hasReplies ? ' reply-link' : ''));
+    if (hasReplies) {
+      replyLabel.type = 'button';
+      replyLabel.setAttribute('aria-label', 'View ' + message.confidence.toLowerCase() + ' for ' + (message.subject || 'message'));
+      replyLabel.onclick = () => openReplies(message);
+    }
+    reply.append(replyLabel);
     if (message.reply) reply.append(node('span', stamp(message.reply), 'reply-date'));
     row.append(email, account, read, reply, node('td', stamp(message.received)));
     tbody.append(row);
@@ -229,18 +272,62 @@ function refreshDetail() {
   $('message-meta').textContent = (opened.outgoing ? 'To: ' + opened.to : 'From: ' + opened.from) + ' · ' + opened.account + ' · ' + stamp(opened.received) + ' · ' + (opened.read ? 'Read' : 'Unread') + (opened.outgoing ? '' : ' · ' + (opened.replyStatus || opened.confidence));
   $('message-body').textContent = (opened.snippetOnly ? 'Gmail preview\n\n' : '') + opened.body;
   $('reply').hidden = !writable || opened.outgoing;
+  const replyCount = opened.replies?.length || 0;
+  $('view-replies').hidden = !replyCount;
+  $('view-replies').textContent = replyCount > 1 ? 'View replies (' + replyCount + ')' : 'View reply';
   $('toggle-read').hidden = $('archive').hidden = !writable;
   $('toggle-read').textContent = opened.read ? 'Mark unread' : 'Mark read';
   $('archive').hidden = !writable || (!opened.inbox && opened.outgoing);
   $('archive').textContent = opened.inbox ? 'Archive' : 'Move to inbox';
-  $('attachments').replaceChildren();
-  for (const attachment of opened.attachments) {
+  renderAttachments('attachments', opened.account, opened);
+}
+
+function renderAttachments(elementId, account, message) {
+  const list = $(elementId);
+  list.replaceChildren();
+  for (const attachment of message.attachments) {
     const link = node('a', attachment.name);
-    link.href = '/api/attachment?' + query({ account: opened.account, id: opened.id, attachment: attachment.id });
+    link.href = '/api/attachment?' + query({ account, id: message.id, attachment: attachment.id });
     link.download = '';
     const item = node('li');
     item.append(link);
-    $('attachments').append(item);
+    list.append(item);
+  }
+}
+
+function openReplies(message) {
+  const { account, replies } = message;
+  if (!replies?.length) return;
+  const select = $('reply-selection');
+  select.replaceChildren(...replies.map(({ id, sentAt }) => {
+    const option = node('option', sentAt ? stamp(sentAt) : 'Just sent');
+    option.value = id;
+    return option;
+  }));
+  $('reply-picker').hidden = replies.length < 2;
+  select.onchange = () => loadReply(account, select.value);
+  $('reply-detail').showModal();
+  loadReply(account, select.value);
+}
+
+async function loadReply(account, id) {
+  const ticket = ++replyRequest;
+  $('reply-title').textContent = 'Sent Reply';
+  $('reply-meta').textContent = '';
+  $('reply-body').hidden = true;
+  $('reply-attachments').replaceChildren();
+  $('reply-status').textContent = 'Loading reply…';
+  try {
+    const reply = await api('/api/message?' + query({ account, id }));
+    if (ticket !== replyRequest || !$('reply-detail').open) return;
+    $('reply-title').textContent = reply.subject || 'Sent Reply';
+    $('reply-meta').textContent = 'From: ' + (reply.from || account) + '\nTo: ' + (reply.to || '—') + '\nSent: ' + stamp(reply.received);
+    $('reply-body').textContent = (reply.snippetOnly ? 'Gmail preview\n\n' : '') + reply.body;
+    $('reply-body').hidden = false;
+    $('reply-status').textContent = '';
+    renderAttachments('reply-attachments', account, reply);
+  } catch (error) {
+    if (ticket === replyRequest && $('reply-detail').open) $('reply-status').textContent = error.message;
   }
 }
 
@@ -251,11 +338,12 @@ async function openMessage(row) {
   try {
     const message = await api('/api/message?' + query({ account: row.account, id: row.id }));
     if (ticket !== detailRequest || activeInbox !== inboxRequest) return;
-    opened = { ...message, account: row.account, replyStatus: row.confidence };
+    opened = { ...message, account: row.account, replyStatus: row.confidence, replies: row.replies || [] };
     $('status').textContent = '';
     $('detail-status').textContent = '';
     refreshDetail();
     $('detail').showModal();
+    if (!opened.read && known(opened.account)?.writable) await changeMessage('read');
   } catch (error) {
     if (ticket === detailRequest && activeInbox === inboxRequest) $('status').textContent = error.message;
   }
@@ -275,9 +363,9 @@ async function changeMessage(action) {
       opened.read = action === 'read';
       refreshDetail();
     }
-    load();
+    load(true);
   } catch (error) {
-    $('detail-status').textContent = error.message;
+    $('detail-status').textContent = action === 'read' ? 'Could not mark this message as read. ' + error.message : error.message;
   } finally {
     $('toggle-read').disabled = $('archive').disabled = $('reply').disabled = false;
   }
@@ -408,6 +496,7 @@ function connectGmail() {
 $('manage').onclick = openAccounts;
 $('connect-gmail').onclick = $('connect-first').onclick = connectGmail;
 $('reply').onclick = () => compose(opened);
+$('view-replies').onclick = () => openReplies(opened);
 $('toggle-read').onclick = () => changeMessage(opened.read ? 'unread' : 'read');
 $('archive').onclick = () => changeMessage(opened.inbox ? 'archive' : 'restore');
 for (const button of document.querySelectorAll('[data-close]')) {
@@ -431,11 +520,17 @@ $('send-form').onsubmit = async event => {
   $('send').disabled = true;
   $('send-status').textContent = 'Sending…';
   try {
-    await api('/api/send', { method: 'POST', body: request });
+    const result = await api('/api/send', { method: 'POST', body: request });
     $('editor').close();
-    if (editing && $('detail').open) $('detail').close();
-    if (!demoRows) notice('Email sent from ' + request.account + '.');
-    load();
+    if (editing && opened === editing && result?.replyId) {
+      opened.replies = [{ id: result.replyId, sentAt: null }, ...opened.replies.filter(reply => reply.id !== result.replyId)];
+      opened.replyStatus = 'Linked reply';
+      refreshDetail();
+      $('detail-status').textContent = 'Reply sent.';
+    } else if (!demoRows) {
+      notice('Email sent from ' + request.account + '.');
+    }
+    load(true);
   } catch (error) {
     $('send-status').textContent = error.message;
   } finally {

@@ -23,7 +23,11 @@ Set up Google OAuth as described below, then click **Connect Gmail** inside the 
 
 Use **All accounts** for the latest 15 matching emails per mailbox, or select one mailbox for more pages. The number beside a mailbox is its unread inbox count. The first page updates about once a minute while the dashboard is visible. Use **Refresh** to check immediately.
 
-The Read column reflects Gmail’s current read flag. It cannot say who opened a message or when. Viewing a message in this dashboard leaves that flag alone. **Linked reply** means a later sent message references the original. **Later sent in thread** is an estimate. **Marked answered** comes from the mailbox’s answered flag. If the Sent folder is unavailable in IMAP, we show **Reply status unavailable** unless Gmail supplied an answered flag.
+Opening an unread message marks it as read in Gmail when the mailbox grants write access. The **Read** column shows Gmail’s current flag. Existing read-only mailbox connections can view messages and replies.
+
+Replies sent from Hippo Swim stay in the original Gmail thread. Click **Linked reply** in the inbox or **View reply** in the message to see the sent text, recipients, and timestamp. If the message has several linked replies, use the selector to choose one. **Later sent in thread** labels a possible reply Gmail could not link directly. If the Sent folder is unavailable for a legacy connection, we show **Reply status unavailable** unless Gmail supplied an answered flag.
+
+The inbox badge and sidebar marker share a color for each mailbox.
 
 Mailboxes connected through Google can send, reply, change read status, and archive from the dashboard. Existing read-only connections can be reauthorized with **Connect Gmail** when needed.
 
@@ -42,7 +46,7 @@ Sign in to the hosted dashboard with the same admin password you set in Render a
 
    In **Data Access**, add the `https://www.googleapis.com/auth/gmail.modify` scope. If the Google app is in Testing, add every Gmail account you want to connect under **Audience → Test users**.
 3. In Render **Environment**, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from that OAuth client. The dashboard admin login can start before these are set. You need both values to connect or reconnect Gmail using Google.
-4. Commit and push the updated app files to the branch connected to Render. Confirm the new Render log shows `hippo-email-dashboard@2.1.0 start`. Sign in with the admin password, then click **Connect Gmail**. Choose the mailbox you want to connect and approve Gmail access. Repeat for additional mailboxes.
+4. Commit and push the updated app files to the branch connected to Render. Confirm the new Render log shows `hippo-email-dashboard@2.2.0 start`. Sign in with the admin password, then click **Connect Gmail**. Choose the mailbox you want to connect and approve Gmail access. Repeat for additional mailboxes.
 
 ### New Render deployment
 

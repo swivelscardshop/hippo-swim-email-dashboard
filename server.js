@@ -113,11 +113,21 @@ function canModify(tokens) {
 }
 
 function summary(message, threadMessages) {
-  const id = header(message, 'Message-ID');
-  const laterSent = threadMessages.filter(item => has(item, 'SENT') && date(item) > date(message)).sort((a, b) => date(a) - date(b));
-  const linked = laterSent.find(item => id && ['In-Reply-To', 'References'].some(name => header(item, name).split(/\s+/).includes(id)));
+  const id = header(message, 'Message-ID').trim();
   const outgoing = has(message, 'SENT');
-  const reply = linked || laterSent[0];
+  const laterSent = outgoing ? [] : threadMessages
+    .filter(item => item.id !== message.id && has(item, 'SENT') && date(item) >= date(message))
+    .sort((a, b) => date(b) - date(a));
+  const linked = laterSent.filter(item => {
+    if (!id) return false;
+    const parentIds = header(item, 'In-Reply-To').match(/<[^<>\s]+>/g) || [];
+    if (parentIds.length) return parentIds.includes(id);
+    return (header(item, 'References').match(/<[^<>\s]+>/g) || []).at(-1) === id;
+  });
+  const fallback = laterSent.find(item => date(item) > date(message));
+  const replies = (linked.length ? linked : fallback ? [fallback] : []).map(item => ({
+    id: item.id, sentAt: date(item)
+  }));
   return {
     id: message.id,
     subject: header(message, 'Subject'),
@@ -128,9 +138,10 @@ function summary(message, threadMessages) {
     read: !has(message, 'UNREAD'),
     inbox: has(message, 'INBOX') === true,
     outgoing: outgoing === true,
-    reply: outgoing || !reply ? null : date(reply),
-    replied: !outgoing && Boolean(reply),
-    confidence: outgoing ? 'Sent' : linked ? 'Linked reply' : reply ? 'Later sent in thread' : 'No reply found',
+    reply: replies[0]?.sentAt ?? null,
+    replies,
+    replied: replies.length > 0,
+    confidence: outgoing ? 'Sent' : linked.length ? 'Linked reply' : fallback ? 'Later sent in thread' : 'No reply found',
     snippet: message.snippet || ''
   };
 }
@@ -404,7 +415,10 @@ function createApp({ config = runtime(), store = accountStore(config.directory, 
       'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
       Buffer.from(body).toString('base64').match(/.{1,76}/g).join('\r\n')
     ].join('\r\n');
-    await client.messages.send({ userId: 'me', requestBody: { raw: Buffer.from(mime).toString('base64url'), ...(threadId ? { threadId } : {}) } });
+    const { data: sent } = await client.messages.send({
+      userId: 'me', requestBody: { raw: Buffer.from(mime).toString('base64url'), ...(threadId ? { threadId } : {}) }
+    });
+    if (threadId && sent.id) return res.json({ replyId: sent.id });
     res.sendStatus(204);
   }));
 

@@ -36,18 +36,23 @@ function messageIds(value = '') {
   return value.match(/<[^<>\s]+>/g) || [];
 }
 
-function withReply(message, item, sent, canCheck) {
-  if (!canCheck) return message.replied ? message : { ...message, confidence: 'Reply status unavailable' };
+function withReply(message, item, { sent, checked, validity }) {
+  if (!checked) return message.replied ? message : { ...message, confidence: 'Reply status unavailable' };
   const id = item.envelope?.messageId?.trim();
-  const later = sent.filter(entry => entry.threadId === item.threadId && new Date(entry.internalDate).getTime() > message.received);
-  const linked = id && later.find(entry => {
+  const later = sent.filter(entry => entry.threadId === item.threadId && new Date(entry.internalDate).getTime() >= message.received);
+  const linked = later.filter(entry => {
     const headers = entry.headers?.toString().replace(/\r?\n[ \t]+/g, ' ') || '';
     const references = headers.match(/^References:\s*(.*)$/im)?.[1];
-    return messageIds(entry.envelope?.inReplyTo).includes(id) || messageIds(references).includes(id);
+    const parentIds = messageIds(entry.envelope?.inReplyTo);
+    return id && (parentIds.length ? parentIds.includes(id) : messageIds(references).at(-1) === id);
   });
-  const reply = linked || later[0];
-  if (!reply) return message;
-  return { ...message, reply: new Date(reply.internalDate).getTime(), replied: true, confidence: linked ? 'Linked reply' : 'Later sent in thread' };
+  const fallback = later.find(entry => new Date(entry.internalDate).getTime() > message.received);
+  const replies = (linked.length ? linked : fallback ? [fallback] : []).map(entry => ({
+    id: ['sent', validity, entry.uid].join('.'),
+    sentAt: new Date(entry.internalDate).getTime()
+  }));
+  if (!replies.length) return message;
+  return { ...message, reply: replies[0].sentAt, replies, replied: true, confidence: linked.length ? 'Linked reply' : 'Later sent in thread' };
 }
 
 function createImap(makeClient = options => new ImapFlow(options)) {
@@ -98,8 +103,8 @@ function createImap(makeClient = options => new ImapFlow(options)) {
         const clauses = threads.map(threadId => ({ threadId }));
         const uids = await client.search(clauses.length === 1 ? clauses[0] : { or: clauses }, { uid: true });
         const sent = uids?.length ? await client.fetchAll(uids, { ...messageFields, headers: ['References'] }, { uid: true }) : [];
-        sent.sort((left, right) => new Date(left.internalDate) - new Date(right.internalDate));
-        return { checked: true, sent };
+        sent.sort((left, right) => new Date(right.internalDate) - new Date(left.internalDate));
+        return { checked: true, sent, validity: String(client.mailbox.uidValidity) };
       });
     } catch {
       return { checked: false, sent: [] };
@@ -132,10 +137,10 @@ function createImap(makeClient = options => new ImapFlow(options)) {
         const next = latest.length > limit ? validity + '.' + visible.at(-1) : null;
         return { items, next, validity };
       });
-      const { sent, checked } = folder === 'sent' ? { sent: [], checked: false } : await lookupReplies(client, folderPath(boxes, 'sent'), result.items);
+      const replyLookup = folder === 'sent' ? null : await lookupReplies(client, folderPath(boxes, 'sent'), result.items);
       const rows = result.items.map(item => {
         const data = row(item, folder, result.validity);
-        return { ...(folder === 'sent' ? data : withReply(data, item, sent, checked)), account: email };
+        return { ...(replyLookup ? withReply(data, item, replyLookup) : data), account: email };
       });
       return { rows, next: result.next, unreadCount: inbox?.unseen ?? null };
     });

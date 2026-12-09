@@ -53,10 +53,19 @@
   <dialog id="detail" aria-labelledby="message-subject">
     <div class="dialog-title"><h2 id="message-subject">Message</h2><button class="button secondary close" data-close="detail" aria-label="Close message" type="button">×</button></div>
     <p class="message-meta" id="message-meta"></p>
-    <div class="detail-actions"><button class="button primary" id="reply" type="button">Reply</button><button class="button secondary" id="toggle-read" type="button"></button><button class="button secondary" id="archive" type="button"></button></div>
+    <div class="detail-actions"><button class="button primary" id="reply" type="button">Reply</button><button class="button secondary" id="view-replies" type="button" hidden>View reply</button><button class="button secondary" id="toggle-read" type="button"></button><button class="button secondary" id="archive" type="button"></button></div>
     <p class="dialog-status" id="detail-status" role="status"></p>
     <div class="message-body" id="message-body"></div>
     <ul id="attachments" class="attachments"></ul>
+  </dialog>
+
+  <dialog id="reply-detail" aria-labelledby="reply-title">
+    <div class="dialog-title"><h2 id="reply-title">Sent Reply</h2><button class="button secondary close" data-close="reply-detail" aria-label="Close sent reply" type="button">×</button></div>
+    <label class="reply-picker" id="reply-picker" hidden>Choose a reply <select id="reply-selection"></select></label>
+    <p class="message-meta" id="reply-meta"></p>
+    <p class="dialog-status" id="reply-status" role="status"></p>
+    <div class="message-body" id="reply-body" hidden></div>
+    <ul id="reply-attachments" class="attachments"></ul>
   </dialog>
 
   <dialog id="editor" aria-labelledby="editor-title">

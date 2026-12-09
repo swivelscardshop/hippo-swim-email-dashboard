@@ -190,3 +190,26 @@ body.login-page {
 #password-visibility:hover { background: #d8fcff; }
 .login-submit { width: 100%; margin-top: 18px; min-height: 45px; }
 .login-content #sign-in-error { color: #87341c; margin-top: 10px; }
+
+button.reply-link { border: 1px solid #aadfe7; font-weight: 700; }
+button.reply-link:hover { background: #c7eef3; text-decoration: underline; }
+.reply-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.reply-picker select { border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; }
+#reply-meta { white-space: pre-line; }
+
+.account-badge { color: var(--mailbox-ink, #01546c); background: var(--mailbox-bg, #e0f7fc); border-inline-start: 3px solid var(--mailbox-accent, #169ab1); }
+.mailbox-dot { flex: 0 0 9px; height: 9px; border-radius: 50%; background: var(--mailbox-accent, #95e3ee); box-shadow: 0 0 0 1px var(--mailbox-bg, #e0f7fc); }
+[data-mailbox-color="0"] { --mailbox-bg: #d8f4fb; --mailbox-ink: #06465c; --mailbox-accent: #169ab1; }
+[data-mailbox-color="1"] { --mailbox-bg: #ffe9cd; --mailbox-ink: #6f3409; --mailbox-accent: #c56b23; }
+[data-mailbox-color="2"] { --mailbox-bg: #ede5fc; --mailbox-ink: #4d287c; --mailbox-accent: #895ac9; }
+[data-mailbox-color="3"] { --mailbox-bg: #dcf3df; --mailbox-ink: #245234; --mailbox-accent: #4b9764; }
+[data-mailbox-color="4"] { --mailbox-bg: #ffdce8; --mailbox-ink: #7a2448; --mailbox-accent: #c34d81; }
+[data-mailbox-color="5"] { --mailbox-bg: #fff1bd; --mailbox-ink: #5e4400; --mailbox-accent: #ae8600; }
+[data-mailbox-color="6"] { --mailbox-bg: #e0eaff; --mailbox-ink: #23467c; --mailbox-accent: #5486cf; }
+[data-mailbox-color="7"] { --mailbox-bg: #ffe1da; --mailbox-ink: #7f3023; --mailbox-accent: #cb6450; }
+[data-mailbox-color="8"] { --mailbox-bg: #d5f2e9; --mailbox-ink: #165348; --mailbox-accent: #359c87; }
+[data-mailbox-color="9"] { --mailbox-bg: #e8e8ff; --mailbox-ink: #343472; --mailbox-accent: #7575c5; }
+[data-mailbox-color="10"] { --mailbox-bg: #edf1d0; --mailbox-ink: #414e1c; --mailbox-accent: #839540; }
+[data-mailbox-color="11"] { --mailbox-bg: #f4e4db; --mailbox-ink: #5f3b2d; --mailbox-accent: #ad806b; }
+[data-mailbox-color="12"] { --mailbox-bg: #f2dcf4; --mailbox-ink: #663271; --mailbox-accent: #a968ad; }
+[data-mailbox-color="13"] { --mailbox-bg: #e3eaee; --mailbox-ink: #324a56; --mailbox-accent: #698391; }
